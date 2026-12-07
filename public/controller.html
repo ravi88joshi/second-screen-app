@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Remote Controller</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #090d16; color: #f8fafc; padding: 1.25rem; display: flex; flex-direction: column; gap: 1rem; }
+    h2 { margin: 0 0 0.25rem; font-size: 1.35rem; }
+    .card { background: #1e293b; padding: 1rem; border-radius: 14px; display: flex; flex-direction: column; gap: 0.75rem; }
+    input, textarea, button { width: 100%; padding: 0.85rem; border-radius: 10px; border: none; font-size: 1rem; }
+    input, textarea { background: #0f172a; color: #fff; border: 1px solid #334155; }
+    button { background: #2563eb; color: #fff; font-weight: 700; cursor: pointer; }
+    button.secondary { background: #10b981; color: #052e16; }
+    .row { display: flex; gap: 0.5rem; }
+    #status { font-size: 0.9rem; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <h2>iPhone Companion Remote</h2>
+  <div id="status">Not connected</div>
+
+  <div class="card">
+    <div class="row">
+      <input id="room-input" placeholder="4-Letter Room Code" maxlength="4" style="text-transform: uppercase;" />
+      <button onclick="connectRoom()" style="width: 45%;">Connect</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>Send Note / Teleprompter Card</strong>
+    <input id="note-title" placeholder="Headline (e.g., Next Stop, Slide 2)" />
+    <textarea id="note-text" rows="3" placeholder="Message to display on the big screen..."></textarea>
+    <button onclick="sendNote()">Push to Screen</button>
+  </div>
+
+  <div class="card">
+    <strong>Send Link to Screen</strong>
+    <input id="link-url" placeholder="https://..." type="url" />
+    <button class="secondary" onclick="sendLink()">Send Link</button>
+  </div>
+
+  <div class="card">
+    <strong>Quick Screen Timers</strong>
+    <div class="row">
+      <button onclick="sendTimer(300)">5 Min</button>
+      <button onclick="sendTimer(900)">15 Min</button>
+      <button onclick="sendTimer(1800)">30 Min</button>
+    </div>
+  </div>
+
+  <script>
+    let ws;
+
+    function connectRoom() {
+      const code = document.getElementById('room-input').value.trim().toUpperCase();
+      if (code.length !== 4) return alert('Enter the 4-letter code shown on your screen.');
+
+      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      ws = new WebSocket(`${protocol}//${location.host}`);
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'join', room: code }));
+        document.getElementById('status').textContent = `Connected to Room ${code}`;
+      };
+
+      ws.onclose = () => {
+        document.getElementById('status').textContent = 'Disconnected — tap Connect again';
+      };
+    }
+
+    function sendPayload(obj) {
+      if (!ws || ws.readyState !== WebSocket.OPEN) {
+        return alert('Connect to a room code first!');
+      }
+      ws.send(JSON.stringify(obj));
+    }
+
+    function sendNote() {
+      sendPayload({
+        type: 'note',
+        title: document.getElementById('note-title').value,
+        text: document.getElementById('note-text').value
+      });
+    }
+
+    function sendLink() {
+      const url = document.getElementById('link-url').value.trim();
+      if (!url) return;
+      sendPayload({ type: 'link', title: 'Shared from iPhone', url });
+    }
+
+    function sendTimer(seconds) {
+      sendPayload({ type: 'timer', seconds });
+    }
+  </script>
+</body>
+</html>

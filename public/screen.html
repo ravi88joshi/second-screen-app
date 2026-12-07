@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Second Screen Display</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; height: 100vh; padding: 2rem; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1e293b; padding-bottom: 1rem; }
+    .code-badge { background: #2563eb; padding: 0.5rem 1.25rem; border-radius: 12px; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.15em; }
+    main { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 1.5rem; }
+    #display-title { font-size: 3rem; font-weight: 800; margin: 0; max-width: 900px; }
+    #display-body { font-size: 1.5rem; color: #94a3b8; max-width: 800px; line-height: 1.5; }
+    .btn-link { display: inline-block; margin-top: 1rem; padding: 0.9rem 1.8rem; background: #10b981; color: #06281e; font-weight: 700; border-radius: 10px; text-decoration: none; font-size: 1.25rem; }
+    footer { color: #64748b; font-size: 0.95rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <div><strong>Second Screen</strong> &bull; Ready</div>
+    <div>Room Code: <span class="code-badge" id="room-code">----</span></div>
+  </header>
+
+  <main>
+    <h1 id="display-title">Waiting for iPhone Controller...</h1>
+    <p id="display-body">Open <strong>/controller.html</strong> on your iPhone and enter the room code above.</p>
+    <div id="action-area"></div>
+  </main>
+
+  <footer id="clock"></footer>
+
+  <script>
+    const code = Math.random().toString(36).substring(2, 6).toUpperCase();
+    document.getElementById('room-code').textContent = code;
+
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${protocol}//${location.host}`);
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: 'join', room: code }));
+    };
+
+    ws.onmessage = (event) => {
+      const msg = JSON.parse(event.data);
+      const titleEl = document.getElementById('display-title');
+      const bodyEl = document.getElementById('display-body');
+      const actionEl = document.getElementById('action-area');
+      actionEl.innerHTML = '';
+
+      if (msg.type === 'note') {
+        titleEl.textContent = msg.title || 'Pinned Note';
+        bodyEl.textContent = msg.text || '';
+      } else if (msg.type === 'link') {
+        titleEl.textContent = msg.title || 'Shared Link';
+        bodyEl.textContent = msg.url;
+        const a = document.createElement('a');
+        a.href = msg.url;
+        a.target = '_blank';
+        a.className = 'btn-link';
+        a.textContent = 'Open Link on Screen';
+        actionEl.appendChild(a);
+      } else if (msg.type === 'timer') {
+        startCountdown(msg.seconds || 60);
+      }
+    };
+
+    let timerInterval;
+    function startCountdown(seconds) {
+      clearInterval(timerInterval);
+      let remaining = seconds;
+      const titleEl = document.getElementById('display-title');
+      const bodyEl = document.getElementById('display-body');
+      bodyEl.textContent = 'Focus / Trip Timer Active';
+
+      const render = () => {
+        const mins = String(Math.floor(remaining / 60)).padStart(2, '0');
+        const secs = String(remaining % 60).padStart(2, '0');
+        titleEl.textContent = `${mins}:${secs}`;
+      };
+      render();
+
+      timerInterval = setInterval(() => {
+        remaining--;
+        if (remaining < 0) {
+          clearInterval(timerInterval);
+          titleEl.textContent = 'Time is up!';
+          return;
+        }
+        render();
+      }, 1000);
+    }
+
+    setInterval(() => {
+      document.getElementById('clock').textContent = new Date().toLocaleTimeString();
+    }, 1000);
+  </script>
+</body>
+</html>
